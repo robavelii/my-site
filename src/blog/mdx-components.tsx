@@ -22,7 +22,14 @@ const CodeBlock: React.FC<PreProps> = ({ 'data-title': title, ...props }) => {
   return (
     <figure className="code">
       <figcaption className="code-bar">
-        <span className="code-title">{title ?? props['data-language']}</span>
+        <span className="code-dots" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+        </span>
+        <span className="code-title" title={title}>
+          {title ?? props['data-language']}
+        </span>
         <button type="button" className="code-copy" onClick={copy}>
           <span aria-live="polite">{copied ? 'Copied' : 'Copy'}</span>
           <span className="visually-hidden"> code{title ? ` from ${title}` : ''}</span>
