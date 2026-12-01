@@ -49,6 +49,34 @@ export const PROJECTS: Project[] = [
   // Newest first. Public work links to its repository; private work is
   // described but never linked.
   {
+    id: 'escrow',
+    name: 'Escrow',
+    org: 'Personal',
+    role: 'Author',
+    period: '2026',
+    visibility: 'private',
+    stack: ['Kotlin', 'Spring Boot', 'PostgreSQL', 'Keycloak', 'Next.js', 'Android'],
+    description:
+      'An escrow platform for Ethiopia: the buyer pays in, the seller delivers, the money moves only when the buyer confirms. A double-entry ledger the database keeps honest, one state machine every change goes through, and an Android phone as the first Telebirr payment rail.',
+    highlights: [
+      'Balanced, append-only ledger enforced by PostgreSQL triggers',
+      'A payout is submitted at most once; "unknown" is never retried',
+      'Maker-checker, kill switch and continuous wallet reconciliation',
+      'Web app and Telegram Mini App, in Amharic and English',
+    ],
+    links: { post: '/blog/escrow' },
+    architecture: {
+      flow: 'Agree, pay in, deliver, release',
+      nodes: [
+        { name: 'Web and Mini App', details: 'Next.js, Telegram', type: 'client' },
+        { name: 'API', details: 'Spring Boot, Keycloak', type: 'gateway' },
+        { name: 'Escrow engine', details: 'State machine, outbox', type: 'service' },
+        { name: 'Ledger', details: 'PostgreSQL, append-only', type: 'database' },
+        { name: 'Payment phone', details: 'Telebirr over USSD', type: 'service' },
+      ],
+    },
+  },
+  {
     id: 'clipsync',
     name: 'ClipSync',
     org: 'Personal',

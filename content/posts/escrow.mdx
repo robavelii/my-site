@@ -1,0 +1,119 @@
+---
+title: Holding other people’s money
+summary: How I built an escrow platform for Ethiopia where the database keeps the books honest, a payout is never sent twice, and the first payment rail is an Android phone.
+date: 2026-12-01
+tags: [fintech, kotlin, postgresql, android, telegram]
+project: escrow
+---
+
+import { EscrowWalk } from '@/blog/explorables/EscrowWalk';
+
+A lot of buying and selling in Ethiopia happens between strangers: a phone listed in a Telegram channel, a laptop on a Facebook page, paid for with Telebirr. Every one of those deals has the same standoff. The seller won’t send the item before the money arrives, and the buyer won’t send the money before the item arrives. Somebody has to go first, and sometimes the person who goes first loses.
+
+Escrow is the old answer: a third party holds the money until both sides are happy. So I built one. The buyer pays into escrow, the seller delivers, and the money moves only when the buyer confirms, or comes back if the deal falls apart. It’s a working prototype: everything below is built and tested, the full flow runs end to end on staging with simulated payouts, and real money waits on the licensing questions that any payments product in Ethiopia has to answer first.
+
+The interesting part isn’t the happy path. It’s everything that can go wrong in the middle, when you’re holding money that isn’t yours.
+
+<Figure
+  wide
+  caption="One 1,000 ETB deal through the platform’s real states and ledger accounts. The seller pays a 2% fee. Try the dispute, then try sending the payout and turning the phone off."
+>
+  <EscrowWalk />
+</Figure>
+
+## A ledger the database keeps honest
+
+The first thing I wrote, on 12 October, was the ledger. Every movement of money is a journal entry with at least two lines, and the debits must equal the credits. That rule is old enough to be boring. What I cared about was *where* it lives.
+
+If the rule lives in application code, it holds until the day someone writes a migration script, a hotfix or a second service that forgets it. So it lives in PostgreSQL, as a constraint trigger that runs at commit:
+
+```sql title="backend/src/main/resources/db/migration/V1__ledger_core.sql"
+IF entry_count < 2 THEN
+    RAISE EXCEPTION 'ledger transaction % has % entries; at least 2 are required', txn, entry_count
+        USING ERRCODE = 'check_violation';
+END IF;
+IF total_debit <> total_credit THEN
+    RAISE EXCEPTION 'ledger transaction % is unbalanced: debits % <> credits %', txn, total_debit, total_credit
+        USING ERRCODE = 'check_violation';
+END IF;
+```
+
+It’s `DEFERRABLE INITIALLY DEFERRED`, so the lines of an entry can be inserted in any order and only the finished transaction is judged. Ledger rows are also append-only: another trigger refuses every `UPDATE`, `DELETE` and `TRUNCATE`. A mistake is corrected the way an accountant would, with a new entry. Amounts are integer centimes everywhere; there is no floating point anywhere near money.<Sidenote>A property test generates random sequences of events and checks every ledger invariant along the way, including that no sequence of deposit events can fund an escrow twice.</Sidenote>
+
+## One door
+
+An escrow has sixteen states, from `DRAFT` through `FUNDED` and `DISPUTED` to the four endings. I could have scattered `if (state == …)` checks across controllers. Instead there is exactly one function that changes an escrow, and everything goes through it:
+
+```kotlin title="backend/…/escrow/EscrowService.kt"
+val to = EscrowTransitions.next(escrow.state, event) ?: throw IllegalTransitionException(escrow.id, escrow.state, event)
+postings?.invoke()?.let { lines ->
+    ledger.post(JournalRequest(ledgerKey, event.name, lines, escrowId = escrow.id))
+}
+val updated =
+    jdbc
+        .sql("UPDATE escrows SET state = :to, version = version + 1, updated_at = now() WHERE id = :id AND version = :version")
+```
+
+In one transaction it locks the escrow, checks the move against the transition table, posts the ledger entries, writes the new state with a version check, appends an audit event and writes an outbox event for everything downstream. Either all of that happens or none of it does. A test fires fifty concurrent releases at one escrow: exactly one wins, and the money moves once.
+
+The audit trail is hash-chained per escrow, so an edited, deleted or reordered event breaks the chain, and every hour the chain heads are summarised into a Merkle root published outside the database.
+
+## The most important word is “unknown”
+
+Here is the failure that keeps payment engineers up at night. You tell a provider to pay the seller 980 ETB. The request times out. Did the money go?
+
+You don’t know. If you assume it didn’t and retry, you may pay twice. If you assume it did, the seller may never get paid. Most bugs in payment systems live in that gap.
+
+Escrow treats it as a first-class outcome. Before the provider is called, the payout is committed as `SUBMITTED`, and the money moves in the ledger from “owed to the seller” to “sent, not yet proven”. Then the call happens, outside the transaction. Success needs proof. A refusal the provider guarantees happened before anything moved reverses the entry. And anything else, a timeout, a crash, a silent phone, makes the payout `UNKNOWN`.
+
+`UNKNOWN` is never retried. Not by a job, not by an operator, not by a button: try it in the figure above. A background resolver may *look up* what happened, but it never resubmits, and a lookup that finds nothing proves nothing either. The only ways out are evidence that the money arrived, or evidence that it didn’t, recorded by one operator and approved by a different one.<Sidenote>The demo script has a section for this: start a payout, put the payment phone in airplane mode, and watch the escrow sit in `PAYOUT_UNKNOWN` while the money stays “sent, not yet proven” in the ledger.</Sidenote>
+
+## A phone as a payment rail
+
+The usual answer to “how do you move money” is a payment provider’s API. For the prototype I wanted real Telebirr money without depending on a gateway’s onboarding, so the first payment rail is an Android phone.
+
+A dedicated phone with its own SIM and Telebirr wallet sits in a drawer. When the backend wants to pay someone, it signs a command; the phone collects it by long poll, runs the Telebirr USSD menu by itself, and reports back. That phone is a hot wallet, because it holds the PIN, and the design assumes it can be stolen, rooted or tampered with:
+
+- It enrols with **Android Key Attestation**: a hardware-backed key, a locked bootloader, verified boot, the right app signature and a recent security patch, checked against Google’s roots and revocation list. Fail any of it and the phone is quarantined until two operators release it.
+- Every command is **signed by the backend**, lives five minutes, and pays only a number fixed when both parties accepted the deal.
+- The phone **dials only after the backend accepts its “starting”**, so a payout that never started is a guaranteed failure, safe to retry.
+- Success is never the phone’s word. The backend re-parses the **debit SMS** from Telebirr itself: amount, recipient, time after the start, not claimed by any other payout.
+
+None of the escrow logic knows it’s talking to a phone. The phone is one adapter behind a `PaymentProvider` interface, next to a simulated provider used in tests, and swapping it for a licensed aggregator’s API later means writing one more adapter.
+
+## Who paid?
+
+A Telebirr transfer between two people has no reliable reference field, so matching a deposit to an escrow by amount and phone number is guesswork. Two buyers sending 1,000 ETB the same afternoon break it.
+
+Instead, the buyer pastes the transaction number from their Telebirr SMS. The reference is extracted from what they paste, and only the reference is kept, never the SMS. The backend checks it against the provider’s own receipt through Verify.ET: the receiver must be our wallet, the amount exact, the time after the escrow started waiting, and the reference never used before. One Telebirr transaction can fund one escrow, once, ever; the database enforces it with a unique key, and a test sends twenty concurrent claims of one reference to prove it. Anything doubtful goes to a human.
+
+## Two keys for anything dangerous
+
+Some actions shouldn’t be one person’s call. Changing a limit, resuming paused payouts, marking an unknown payout as unpaid, releasing a quarantined phone: each needs one operator to request it and a different one to approve it, and the database refuses self-approval.
+
+There’s also a kill switch. `payouts_paused` is read under a lock inside every payout transaction, so flipping it stops payouts that are already queued. Pausing is one person’s decision; resuming needs two. And the system pauses itself: every fifteen minutes, and after every payout, the wallet balance is reconciled against the ledger. A shortfall of one centime pauses payouts and raises a critical alert.
+
+## Meeting people where they shop
+
+The customer app is a web app in Amharic and English that installs to the home screen. But if deals start in Telegram channels, the app should live in Telegram too, so it also runs as a **Telegram Mini App**, with a bot that answers `/start` and messages both sides when something changes.
+
+Inside Telegram there’s no phone number and no code to type. When Telegram opens the Mini App it hands over launch data signed with the bot’s token, and a Keycloak plugin I wrote checks that signature and signs the person in. The security review of my first version earned its keep here. Launch data sits in a URL that proxies log, so it’s now single-use and expires in ten minutes. And because anyone can paste their own launch data into a link, the app only trusts it when the page is really running inside a Telegram client, so a stranger can’t send you a link that signs you in to *their* account.<Sidenote>Someone who signs in by phone on the web and by Telegram in the Mini App gets two separate accounts. Linking them is a deliberate later step, not an accident waiting to happen.</Sidenote>
+
+## Running it
+
+Staging runs the way production would, just smaller. Postgres has a synchronous standby, every WAL segment is archived, and base backups run nightly. Failover, a worker killed mid-payout, and point-in-time restore are drills that run in CI against the same configuration. Every push to `main` builds, tests and deploys the backend, and rolls back if the new release isn’t ready within four minutes.
+
+The backend is a Kotlin and Spring Boot modular monolith, with Spring Modulith failing the build if one module reaches into another’s internals. Every API is an OpenAPI contract first, and the server interfaces and every client are generated from it. In seven weeks that came to more than 330 commits and over a hundred merged pull requests, each with its own tests.
+
+## What it doesn’t do yet
+
+- **No real users.** Real money only moves between the team’s own wallets. Taking other people’s money needs a licence and a legal opinion first, and the plan treats those as gates, not paperwork.
+- **The phone doesn’t scale.** One SIM is one USSD session at a time, held to its wallet’s limits, and Telebirr may freeze a personal wallet that looks commercial. It’s a prototype rail; a licensed aggregator replaces it.
+- **One machine.** The database standby and the backups live on the same server as the primary, until there’s a second one and an off-site bucket.
+- **Not load-tested yet.** The k6 harness is written; it needs a machine of its own to run against.
+- **Verify.ET isn’t live yet.** The integration is built and tested against synthetic responses; its first real check needs an API key and a registered wallet. Until then every deposit claim goes to an operator.
+- **The Amharic needs a native speaker’s review** before anyone relies on it.
+
+## The code
+
+The repository is private, because it holds the payment phone’s protocol in full. I’m happy to walk through any of it: the state machine, the ledger, or the phone. [Get in touch](/#contact).
