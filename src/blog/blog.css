@@ -877,3 +877,104 @@
   height: auto;
   border-radius: var(--radius-card);
 }
+
+/* EscrowWalk: one deal through the state machine, with its ledger. */
+.ew {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-lg);
+  padding: var(--space-lg);
+}
+
+@media (min-width: 48rem) {
+  .ew {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+}
+
+.ew-side {
+  display: grid;
+  align-content: start;
+  gap: var(--space-sm);
+}
+
+.ew-state {
+  display: grid;
+  gap: var(--space-3xs);
+  margin: 0;
+}
+
+.ew-kicker {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.ew-state code {
+  font-family: var(--font-outlier);
+  font-size: var(--text-lg, 1.125rem);
+  color: var(--color-accent);
+}
+
+.ew-moves {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.ew-moves .sv-button {
+  justify-self: stretch;
+  text-align: left;
+}
+
+.ew-moves .sv-button:disabled {
+  opacity: 0.55;
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+
+.ew-ledger table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.ew-ledger th,
+.ew-ledger td {
+  padding: var(--space-xs) var(--space-2xs);
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+.ew-ledger thead th {
+  color: var(--color-muted);
+  font-weight: var(--display-weight);
+}
+
+.ew-ledger tbody th {
+  font-weight: normal;
+}
+
+.ew-ledger tbody th code {
+  display: block;
+  margin-top: var(--space-3xs);
+  font-family: var(--font-outlier);
+  font-size: 0.75rem;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+.ew-num {
+  text-align: right !important;
+  font-family: var(--font-outlier);
+  font-variant-numeric: tabular-nums;
+}
+
+.ew-moved {
+  background: color-mix(in oklch, var(--color-accent) 10%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ew-moved {
+    transition: background-color 300ms ease;
+  }
+}
