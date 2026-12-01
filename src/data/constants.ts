@@ -54,7 +54,7 @@ export const PROJECTS: Project[] = [
     org: 'Personal',
     role: 'Author',
     period: '2026',
-    visibility: 'private',
+    visibility: 'public',
     stack: ['Kotlin', 'Spring Boot', 'PostgreSQL', 'Keycloak', 'Next.js', 'Android'],
     description:
       'An escrow platform for Ethiopia: the buyer pays in, the seller delivers, the money moves only when the buyer confirms. A double-entry ledger the database keeps honest, one state machine every change goes through, and an Android phone as the first Telebirr payment rail.',
@@ -64,7 +64,7 @@ export const PROJECTS: Project[] = [
       'Maker-checker, kill switch and continuous wallet reconciliation',
       'Web app and Telegram Mini App, in Amharic and English',
     ],
-    links: { post: '/blog/escrow' },
+    links: { repo: 'https://github.com/robavelii/escrow-platform', post: '/blog/escrow' },
     architecture: {
       flow: 'Agree, pay in, deliver, release',
       nodes: [
