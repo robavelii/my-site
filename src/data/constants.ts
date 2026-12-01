@@ -114,7 +114,7 @@ export const PROJECTS: Project[] = [
     org: 'Personal',
     role: 'Author',
     period: '2026',
-    visibility: 'public',
+    visibility: 'private',
     stack: ['TypeScript', 'NestJS', 'Fastify', 'Next.js', 'PostgreSQL'],
     description:
       'Import an OpenAPI contract and get a hosted, stateful sandbox of that API. Scenarios are versioned JSON with a seed, a controlled clock, idempotency rules and injected failures, so a test can replay "three 429s, then success" the same way every time.',
@@ -123,7 +123,6 @@ export const PROJECTS: Project[] = [
       'Seeded state and a controlled clock per session',
       'Fault injection and idempotency replay',
     ],
-    links: { repo: 'https://github.com/robavelii/api-sandbox' },
     architecture: {
       flow: 'Contract in, sandbox out',
       nodes: [
