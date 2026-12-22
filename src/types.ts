@@ -8,6 +8,8 @@ export type ProjectVisibility = 'public' | 'private';
 
 export interface ProjectLinks {
   repo?: string;
+  /** The merged pull request, for a contribution to someone else's project. */
+  pr?: string;
   demo?: string;
   /** A post on this site's blog about the project. */
   post?: string;

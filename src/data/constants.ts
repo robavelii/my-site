@@ -49,6 +49,36 @@ export const PROJECTS: Project[] = [
   // Newest first. Public work links to its repository; private work is
   // described but never linked.
   {
+    id: 'nestjs-authentication',
+    name: '@nestjs/authentication',
+    org: 'NestJS',
+    role: 'Open-source contributor',
+    period: '2026',
+    visibility: 'public',
+    stack: ['TypeScript', 'NestJS', 'PostgreSQL'],
+    description:
+      "Password reset by emailed code, for NestJS's official authentication package. The reset email carries a short code next to the link, for people who read their mail on another device and for mobile apps with no page to open.",
+    highlights: [
+      'Every guess is counted before it is checked, so parallel guesses stay within the limit',
+      'A code works only in the browser that asked for it',
+      'The code and the link spend each other: one email resets once',
+      'Reviewed and merged by Kamil Mysliwiec, creator of NestJS',
+    ],
+    links: {
+      repo: 'https://github.com/nestjs/authentication',
+      pr: 'https://github.com/nestjs/authentication/pull/158',
+    },
+    architecture: {
+      flow: 'Ask, store, email, reset',
+      nodes: [
+        { name: 'Browser', details: 'Holds the binding cookie', type: 'client' },
+        { name: 'Reset service', details: 'Counts, then checks', type: 'service' },
+        { name: 'Code store', details: 'Hashes only', type: 'database' },
+        { name: 'Mail handler', details: 'Link and code', type: 'service' },
+      ],
+    },
+  },
+  {
     id: 'escrow',
     name: 'Escrow',
     org: 'Personal',

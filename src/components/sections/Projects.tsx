@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ExternalLink, FileText, GitBranch, Lock } from 'lucide-react';
+import { ExternalLink, FileText, GitBranch, GitPullRequest, Lock } from 'lucide-react';
 import { Github } from '../ui/BrandIcons';
 import { PROJECTS } from '../../data/constants';
 import { ArchitectureDiagram } from '../ArchitectureDiagram';
@@ -15,7 +15,7 @@ export const Projects: React.FC = () => {
 
       <div className="border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden bg-white dark:bg-zinc-950 shadow-sm dark:shadow-none">
         <div
-          className="overflow-x-auto"
+          className="relative overflow-x-auto"
           tabIndex={0}
           role="group"
           aria-label="Projects table, scrolls horizontally"
@@ -117,13 +117,13 @@ export const Projects: React.FC = () => {
                       <td className="px-4 py-3 text-right whitespace-nowrap">
                         {project.links?.repo ? (
                           <a
-                            href={project.links.repo}
+                            href={project.links.pr ?? project.links.repo}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1.5 font-mono text-xs text-emerald-700 dark:text-emerald-400 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 rounded"
                           >
                             <Github className="w-3.5 h-3.5" aria-hidden="true" />
-                            Code
+                            {project.links.pr ? 'Merged PR' : 'Code'}
                             <span className="sr-only"> for {project.name} on GitHub</span>
                           </a>
                         ) : (
@@ -180,6 +180,20 @@ export const Projects: React.FC = () => {
                                   project.links?.demo ||
                                   project.links?.post) && (
                                   <div className="flex flex-wrap gap-2 pt-1">
+                                    {project.links.pr && (
+                                      <a
+                                        href={project.links.pr}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-2 rounded border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-900 dark:text-zinc-100 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                                      >
+                                        <GitPullRequest
+                                          className="w-3.5 h-3.5"
+                                          aria-hidden="true"
+                                        />
+                                        Pull request
+                                      </a>
+                                    )}
                                     {project.links.repo && (
                                       <a
                                         href={project.links.repo}
