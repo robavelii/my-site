@@ -15,7 +15,7 @@ export const Projects: React.FC = () => {
 
       <div className="border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden bg-white dark:bg-zinc-950 shadow-sm dark:shadow-none">
         <div
-          className="overflow-x-auto"
+          className="relative overflow-x-auto"
           tabIndex={0}
           role="group"
           aria-label="Projects table, scrolls horizontally"
