@@ -24,4 +24,11 @@ describe('App', () => {
     expect(mailtos.length).toBeGreaterThan(0);
     expect(mailtos.every((h) => h === `mailto:${CONTACT_EMAIL}`)).toBe(true);
   });
+
+  it('links a contribution to its merged pull request, not to the whole repository', () => {
+    render(<App />);
+    expect(
+      screen.getByRole('link', { name: /merged pr ?for @nestjs\/authentication/i })
+    ).toHaveAttribute('href', 'https://github.com/nestjs/authentication/pull/158');
+  });
 });
