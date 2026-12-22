@@ -119,6 +119,8 @@ A few honest limits, since the rest of this post is fairly pleased with itself.
 
 - The server sees metadata: which device, when, what type and how big. It can’t read a clip, but it isn’t blind.
 - Revoking a device stops it fetching anything new, but it keeps the key it had until you re-key.
+- Whoever steals the database can guess passphrases offline. The server keeps the salt and the wrapped vault key, and 600,000 rounds of PBKDF2 only slow the guessing down. Use a long passphrase.
+- The web app’s code comes from the server. If the server were compromised, it could send you a version that steals your key. The agent doesn’t have that problem for updates, but the install script does come from the server.
 - On phones, “keep unlocked” stores the vault key in the browser, and it’s on by default. Convenient, and a trade-off.
 - The operator plus one of your enrolled devices can reset a passphrase. That’s how account recovery works; it’s also a real capability, and you should know it exists.
 - Binaries aren’t signed or notarised yet, and the Linux tray panel is built from source.
