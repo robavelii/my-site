@@ -62,7 +62,7 @@ export const PROJECTS: Project[] = [
       'Every guess is counted before it is checked, so parallel guesses stay within the limit',
       'A code works only in the browser that asked for it',
       'The code and the link spend each other: one email resets once',
-      'Reviewed and merged by the creator of NestJS',
+      'Reviewed and merged by Kamil Mysliwiec, creator of NestJS',
     ],
     links: {
       repo: 'https://github.com/nestjs/authentication',
