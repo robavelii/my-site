@@ -313,12 +313,11 @@ export const PROJECTS: Project[] = [
     org: 'Personal',
     role: 'Author',
     period: '2025',
-    visibility: 'public',
+    visibility: 'private',
     stack: ['Java', 'Spring Boot', 'JWT', 'Redis'],
     description:
       'API gateway and authentication service for microservice deployments, deliberately technology-agnostic so the services behind it can be written in anything.',
     highlights: ['Language-agnostic by design', 'Gateway + auth in one'],
-    links: { repo: 'https://github.com/robavelii/hellgate' },
     architecture: {
       flow: 'Edge authentication and routing',
       nodes: [
