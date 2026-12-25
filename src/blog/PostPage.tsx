@@ -54,6 +54,14 @@ export const PostPage: React.FC<PostPageProps> = ({ post, module }) => {
               <time dateTime={post.date}>{formatDate(post.date)}</time>
             </dd>
           </div>
+          {post.updated && (
+            <div className="inline-flex items-center gap-1.5 rounded border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2 py-1">
+              <dt className="text-zinc-500 dark:text-zinc-400">updated</dt>
+              <dd className="text-zinc-800 dark:text-zinc-200">
+                <time dateTime={post.updated}>{formatDate(post.updated)}</time>
+              </dd>
+            </div>
+          )}
           <div className="inline-flex items-center gap-1.5 rounded border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2 py-1">
             <dt className="text-zinc-500 dark:text-zinc-400">read</dt>
             <dd className="text-zinc-800 dark:text-zinc-200">{post.readingMinutes} min</dd>
