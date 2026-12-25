@@ -7,7 +7,7 @@ A modern, high-performance portfolio website built with React, TypeScript, and T
 - **Dark/Light Mode** - Seamless theme switching with system preference detection
 - **Command Palette** - `Ctrl/Cmd + K` for navigation, theme, résumé and contact
 - **Interactive Components** - Terminal-style skill display and architecture diagrams
-- **8 Featured Projects** - Comprehensive project showcase with technical details
+- **Featured Projects** - Comprehensive project showcase with technical details
 - **Responsive Design** - Optimized for all screen sizes
 - **SEO Optimized** - Meta tags, Open Graph card, canonical URL, sitemap
 - **Accessibility** - Skip-to-content, keyboard-operable disclosures, AA contrast

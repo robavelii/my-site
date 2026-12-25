@@ -2,6 +2,7 @@
 title: A clipboard my server can’t read
 summary: How ClipSync moves what you copy between your own devices while the server only ever holds ciphertext.
 date: 2026-11-04
+updated: 2026-12-25
 tags: [encryption, cloudflare, typescript]
 project: clipsync
 ---
@@ -56,13 +57,15 @@ The honest list of what the server does see: your salt, your wrapped key, hashes
 
 ## The key ladder
 
-Your passphrase never encrypts a clip. It goes through PBKDF2-SHA256 at 600,000 rounds to make a master key, and HKDF splits that into two things: a key that wraps other keys, and a proof that lets you sign in without the server ever seeing the passphrase. The key that actually seals clips is 32 random bytes, wrapped by the first of those.
+Your passphrase never encrypts a clip. It goes through a deliberately slow function to make a master key, and HKDF splits that into two things: a key that wraps other keys, and a proof that lets you sign in without the server ever seeing the passphrase. The key that actually seals clips is 32 random bytes, wrapped by the first of those.
 
-<Figure caption="The same ladder as ClipSync, run on your device. Derive once, change the passphrase, derive again: only the marked rows move.">
+<Figure caption="The ladder ClipSync launched with, run on your device. Derive once, change the passphrase, derive again: only the marked rows move.">
   <KeyLadder />
 </Figure>
 
 That indirection pays for itself the first time you change your passphrase. ClipSync re-wraps 32 bytes and nothing in your history gets re-encrypted.
+
+The slow function has changed since I first wrote this. It was PBKDF2-SHA256 at 600,000 rounds, which is what the figure runs, and a graphics card can try many guesses at that side by side. A passphrase chosen since December goes through Argon2id instead, and every guess has to pay for 64 MiB of memory.<Sidenote>Browsers have no Argon2id built in, so the web app ships it as WebAssembly. An older account moves over when its passphrase is next changed; the server can’t convert it, because it has never seen the passphrase.</Sidenote>
 
 ## The 144 ms trip
 
@@ -82,13 +85,15 @@ Typing a long passphrase on a phone is the fastest way to make people pick a sho
 
 The first is an invite. Your laptop shows a QR code, your phone scans it, and the secret that unlocks your vault key travels in the part of the URL after the `#`, which browsers never send to a server. An invite works once and lasts five minutes.
 
-The second is a link, for the other direction: the new computer shows the QR and a device you already trust approves it. Under the hood the two agree on a key with ECDH, and both screens show a six-digit number derived from the new device’s public key. If the numbers differ, someone in the middle swapped a key, and the approving device says so in as many words: “this is what a tampered link looks like.”
+The second is a link, for the other direction: the new computer shows the QR and a device you already trust approves it. The link carries a secret too, so the new computer only accepts an approval from a device that really read it. Under the hood the two agree on a key with ECDH, and both screens show a twelve-digit number derived from the new device’s public key and that secret. If the numbers differ, someone in the middle swapped a key, and the approving device says so in as many words: “this is what a tampered link looks like.”
 
 ## Audit day
 
 Five days in, on 28 September, I stopped adding features and audited my own app. It found real problems. A device I had revoked kept receiving clips. Text shared to the phone through the Android share sheet crossed the edge in plain text. And any enrolled device could replace the account passphrase, which my own README had promised it couldn’t.
 
 All of it was fixed that day, and the fixes became some of the best parts of the design. Each device got a key of its own. After a revoke you can re-key the account: a fresh vault key, sealed separately to every device that remains, with your own devices re-encrypting the history, since the server holds no key to do it. The envelope gained the authenticated header you played with above.
+
+In December I did it again with a harder question: if somebody else were running my server, what could they do with it? A server that can’t read clips still passes public keys and sealed keys between devices, and the devices were taking its word for them. Now every public key comes with a voucher that only a device holding the account’s key can make, and a re-key seals nothing to a key without one. It tells you which devices it is leaving out before you agree. Each sealed copy can only come from a device that held the previous key. And the web app stopped storing the vault key: the browser keeps derived keys that it will use but won’t hand out. All of that is in v0.10.0, released on 25 December.
 
 ## The clipboard zoo
 
@@ -105,7 +110,7 @@ macOS had one more trick. A clipboard write can be lost if the process that made
 
 The agents update themselves, and that raised the question I took more seriously than anything else in the project: who decides what the next binary is?
 
-The obvious answer is the server. It already talks to every device; it could say “the latest agent is 0.9, download it here.” But the whole point of ClipSync is that the server is trusted with nothing readable. A server that could name the next binary could run code on every one of your machines. So it doesn’t get a say. Each agent knows which GitHub repository built it and asks GitHub directly, then checks the download against the release’s SHA256SUMS, runs it once to confirm its version, and only installs something newer.<Sidenote>The binaries aren’t code-signed yet. The checksums come from the same release, so they catch a corrupted download, not a compromised release.</Sidenote>
+The obvious answer is the server. It already talks to every device; it could say “the latest agent is 0.9, download it here.” But the whole point of ClipSync is that the server is trusted with nothing readable. A server that could name the next binary could run code on every one of your machines. So it doesn’t get a say. Each agent knows which GitHub repository built it and asks GitHub directly, then checks the signature on the release’s SHA256SUMS and the download against it, runs it once to confirm its version, and only installs something newer.<Sidenote>Signed since v0.10.0. Before that the checksums caught a corrupted download, but not a swapped one. The signing key is held by the repository’s release workflow, so this doesn’t protect against someone who takes over the repository itself. Each file also has a public record of the commit and workflow that built it.</Sidenote>
 
 ## Same code, two homes
 
@@ -119,11 +124,11 @@ A few honest limits, since the rest of this post is fairly pleased with itself.
 
 - The server sees metadata: which device, when, what type and how big. It can’t read a clip, but it isn’t blind.
 - Revoking a device stops it fetching anything new, but it keeps the key it had until you re-key.
-- Whoever steals the database can guess passphrases offline. The server keeps the salt and the wrapped vault key, and 600,000 rounds of PBKDF2 only slow the guessing down. Use a long passphrase.
-- The web app’s code comes from the server. If the server were compromised, it could send you a version that steals your key. The agent doesn’t have that problem for updates, but the install script does come from the server.
-- On phones, “keep unlocked” stores the vault key in the browser, and it’s on by default. Convenient, and a trade-off.
+- Whoever steals the database can guess passphrases offline, and Argon2id only slows that down. ClipSync suggests a strong passphrase and refuses a weak new one. A server can also hold a secret outside its database that leaves a stolen copy nothing to check a guess against, but it’s off until the operator sets it.
+- The web app’s code comes from the server. If the server were compromised, it could send you a version that steals your key. The agent doesn’t have that problem: its installer, the program and its updates all come from GitHub.
+- A malicious script inside the web app could read whatever you can while it runs. It couldn’t copy the stored keys to another machine, and they’re deleted when the tab closes unless you choose to stay open.
 - The operator plus one of your enrolled devices can reset a passphrase. That’s how account recovery works; it’s also a real capability, and you should know it exists.
-- Binaries aren’t signed or notarised yet, and the Linux tray panel is built from source.
+- The binaries aren’t signed with Apple or Microsoft certificates, so Windows may warn you about them, and the tray panel is built from source.
 
 ## Try it
 
@@ -141,7 +146,7 @@ A few honest limits, since the rest of this post is fairly pleased with itself.
 ClipSync is live at [clip.rfh.et](https://clip.rfh.et), and the source is on [GitHub](https://github.com/robavelii/clipboard-worker) under AGPL-3.0. On Linux or macOS it’s one command:
 
 ```sh
-curl -fsSL https://clip.rfh.et/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/robavelii/clipboard-worker/main/scripts/install.sh | sh
 ```
 
 To run your own server instead, `clipsync serve --data /var/lib/clipsync` is the whole setup.

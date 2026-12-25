@@ -15,7 +15,11 @@ interface Rung {
 
 const short = (bytes: Uint8Array) => `${toBase64Url(bytes).slice(0, 16)}…`;
 
-/** The same ladder as ClipSync's packages/crypto: PBKDF2, then HKDF into a KEK and a proof. */
+/**
+ * The ladder ClipSync launched with: PBKDF2, then HKDF into a KEK and a proof.
+ * Newer passphrases use Argon2id for the first step. WebCrypto has none, and
+ * the site's CSP allows no WebAssembly, so the figure stays on PBKDF2.
+ */
 async function climb(
   passphrase: string,
   rounds: number,
